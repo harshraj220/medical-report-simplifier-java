@@ -16,19 +16,18 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/simplify")
-public class ReportController {
+public class MedicalReportController {
 
     private final ExtractionService extractionService;
     private final NormalizationService normalizationService;
     private final ExplanationService explanationService;
     private final OcrService ocrService;
 
-    public ReportController(
+    public MedicalReportController(
             ExtractionService extractionService,
             NormalizationService normalizationService,
             ExplanationService explanationService,
-            OcrService ocrService
-    ) {
+            OcrService ocrService) {
         this.extractionService = extractionService;
         this.normalizationService = normalizationService;
         this.explanationService = explanationService;
@@ -46,15 +45,14 @@ public class ReportController {
         return Map.of(
                 "tests", normalization.getTests(),
                 "summary", explanation.getSummary(),
-                "status", "ok"
-        );
+                "detailed_explanations", explanation.getExplanations(),
+                "status", "ok");
     }
 
     /* -------- IMAGE INPUT (OCR) -------- */
     @PostMapping("/image")
     public Map<String, Object> simplifyImage(
-            @RequestParam("file") MultipartFile imageFile
-    ) {
+            @RequestParam("file") MultipartFile imageFile) {
         // 1. OCR
         String extractedText = ocrService.extractText(imageFile);
 
@@ -66,7 +64,7 @@ public class ReportController {
         return Map.of(
                 "tests", normalization.getTests(),
                 "summary", explanation.getSummary(),
-                "status", "ok"
-        );
+                "detailed_explanations", explanation.getExplanations(),
+                "status", "ok");
     }
 }

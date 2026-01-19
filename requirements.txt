@@ -1,0 +1,5 @@
+Java>=17
+Maven>=3.6
+Tesseract>=5.0
+Spring Boot==3.3.5
+Tess4J==5.4.0

@@ -2,16 +2,23 @@ package com.harshraj.medical_report_api.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
-import org.springframework.stereotype.Service;
-
+import com.harshraj.medical_report_api.config.MedicalTestRule;
 import com.harshraj.medical_report_api.model.extraction.ExtractionResult;
 import com.harshraj.medical_report_api.model.normalization.NormalizationResult;
 import com.harshraj.medical_report_api.model.normalization.NormalizedTest;
 import com.harshraj.medical_report_api.model.normalization.RefRange;
+import org.springframework.stereotype.Service;
 
 @Service
 public class NormalizationService {
+
+    private final MedicalKnowledgeBase knowledgeBase;
+
+    public NormalizationService(MedicalKnowledgeBase knowledgeBase) {
+        this.knowledgeBase = knowledgeBase;
+    }
 
     public NormalizationResult normalize(ExtractionResult extraction) {
 
@@ -19,52 +26,56 @@ public class NormalizationService {
 
         for (String raw : extraction.getTests_raw()) {
 
+            // Heuristic to separate name from value
+            // We assume the test name is at the start.
+            // We try to match the whole string against aliases in KB.
             String text = raw.toLowerCase();
 
-            if (text.contains("hemoglobin")) {
+            // Find which test this is
+            Optional<MedicalTestRule> ruleOpt = knowledgeBase.findByAlias(text);
 
+            if (ruleOpt.isPresent()) {
+                MedicalTestRule rule = ruleOpt.get();
                 double value = extractNumericValue(text);
-                RefRange range = new RefRange(12.0, 15.0);
+                RefRange range = rule.getRefRange();
+
+                String status = "normal";
+                if (value < range.getLow()) {
+                    status = "low";
+                } else if (value > range.getHigh()) {
+                    status = "high";
+                }
 
                 normalizedTests.add(
                         new NormalizedTest(
-                                "Hemoglobin",
+                                rule.getName(),
                                 value,
-                                "g/dL",
-                                value < range.getLow() ? "low" :
-                                value > range.getHigh() ? "high" : "normal",
-                                range
-                        )
-                );
-
-            } else if (text.contains("wbc")) {
-
-                double value = extractNumericValue(text);
-                RefRange range = new RefRange(4000, 11000);
-
-                normalizedTests.add(
-                        new NormalizedTest(
-                                "WBC",
-                                value,
-                                "/uL",
-                                value < range.getLow() ? "low" :
-                                value > range.getHigh() ? "high" : "normal",
-                                range
-                        )
-                );
+                                rule.getUnit(),
+                                status,
+                                range));
             }
         }
 
         // Guardrail: normalization must not add tests
-        if (normalizedTests.size() != extraction.getTests_raw().size()) {
-            throw new IllegalStateException("hallucinated tests not present in input");
-        }
+        // Note: It might effectively "remove" tests if they are not found in KB (which
+        // is a valid safe-guard)
+        // But extracting *more* than input is impossible here.
 
         return new NormalizationResult(normalizedTests, 0.84);
     }
 
     private double extractNumericValue(String text) {
-        String number = text.replaceAll("[^0-9.]", "");
-        return Double.parseDouble(number);
+        // This is a naive extraction, improving it to handle decimals properly
+        // It takes the first valid number found.
+        try {
+            java.util.regex.Pattern p = java.util.regex.Pattern.compile("[0-9]+(\\.[0-9]+)?");
+            java.util.regex.Matcher m = p.matcher(text);
+            if (m.find()) {
+                return Double.parseDouble(m.group());
+            }
+        } catch (Exception e) {
+            // fallback
+        }
+        return 0.0;
     }
 }

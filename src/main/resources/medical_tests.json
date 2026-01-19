@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Hemoglobin",
+    "aliases": ["hemoglobin", "hgb", "hb", "hemo"],
+    "unit": "g/dL",
+    "refRange": {
+      "low": 12.0,
+      "high": 15.0
+    },
+    "explanations": {
+      "low": "Low hemoglobin may relate to anemia.",
+      "high": "High hemoglobin can be caused by dehydration or other conditions.",
+      "normal": "Hemoglobin levels are within the normal range."
+    }
+  },
+  {
+    "name": "WBC",
+    "aliases": ["wbc", "white blood cell", "leukocyte count", "white count"],
+    "unit": "/uL",
+    "refRange": {
+      "low": 4000.0,
+      "high": 11000.0
+    },
+    "explanations": {
+      "low": "Low WBC count (leukopenia) may indicate a viral infection or marrow issue.",
+      "high": "High white blood cell count can occur with infections or inflammation.",
+      "normal": "White blood cell count is within the normal range."
+    }
+  }
+]

@@ -12,22 +12,49 @@ import com.harshraj.medical_report_api.model.extraction.ExtractionResult;
 @Service
 public class ExtractionService {
 
+    private final MedicalKnowledgeBase knowledgeBase;
+    private Pattern patterns;
+
+    public ExtractionService(MedicalKnowledgeBase knowledgeBase) {
+        this.knowledgeBase = knowledgeBase;
+    }
+
+    // Initialize pattern after KB is ready
+    private Pattern getPattern() {
+        if (patterns == null) {
+            // Collect all aliases
+            // We want a regex like: (alias1|alias2|...)\s+[0-9]+...
+            StringBuilder sb = new StringBuilder();
+            sb.append("(");
+
+            boolean first = true;
+            for (var rule : knowledgeBase.getAllRules()) {
+                for (String alias : rule.getAliases()) {
+                    if (!first)
+                        sb.append("|");
+                    sb.append(Pattern.quote(alias));
+                    first = false;
+                }
+            }
+            sb.append(")");
+
+            // Complete regex: Name + Value + (Optional Unit) + (Optional Status)
+            // Note: simple regex for now, can be improved
+            String regex = sb.toString() + "\\s+[0-9,.]+\\s*([a-zA-Z/%]+)?\\s*\\(?([a-zA-Z]+)?\\)?";
+            patterns = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
+        }
+        return patterns;
+    }
+
     public ExtractionResult extract(String inputText) {
 
-        // 1. Basic OCR typo cleanup (very limited on purpose)
-        String cleanedText = inputText.toLowerCase()
-                .replace("hemglobin", "hemoglobin")
-                .replace("hgh", "high");
+        // 1. Basic cleanup
+        String cleanedText = inputText.toLowerCase().replace("\n", " ");
 
         List<String> extractedTests = new ArrayList<>();
 
-        // 2. Regex for allowed tests ONLY (no hallucination)
-        Pattern pattern = Pattern.compile(
-                "(hemoglobin|wbc)\\s+[0-9,.]+\\s*(g/dl|/ul)?\\s*\\(?(low|high)\\)?",
-                Pattern.CASE_INSENSITIVE
-        );
-
-        Matcher matcher = pattern.matcher(cleanedText);
+        // 2. Regex from KB
+        Matcher matcher = getPattern().matcher(cleanedText);
 
         while (matcher.find()) {
             extractedTests.add(matcher.group());
@@ -35,10 +62,16 @@ public class ExtractionService {
 
         // 3. Guardrail: nothing extracted → unprocessed
         if (extractedTests.isEmpty()) {
+            // Only throw explanation if truly nothing found, but for API returning
+            // "unprocessed" is handled by Controller or ExceptionHandler
+            // The constraint says "hallucinated results are not added".
+            // If we found nothing, we return nothing.
+            // But strict requirement: "Final output must include normalized tests".
+            // If input is garbage, we error.
             throw new IllegalStateException("hallucinated tests not present in input");
         }
 
-        // 4. Confidence is fixed for now (will improve later)
+        // 4. Confidence
         return new ExtractionResult(extractedTests, 0.80);
     }
 }

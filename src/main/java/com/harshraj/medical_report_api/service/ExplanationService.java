@@ -2,15 +2,22 @@ package com.harshraj.medical_report_api.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
-import org.springframework.stereotype.Service;
-
+import com.harshraj.medical_report_api.config.MedicalTestRule;
 import com.harshraj.medical_report_api.model.explanation.ExplanationResult;
 import com.harshraj.medical_report_api.model.normalization.NormalizationResult;
 import com.harshraj.medical_report_api.model.normalization.NormalizedTest;
+import org.springframework.stereotype.Service;
 
 @Service
 public class ExplanationService {
+
+    private final MedicalKnowledgeBase knowledgeBase;
+
+    public ExplanationService(MedicalKnowledgeBase knowledgeBase) {
+        this.knowledgeBase = knowledgeBase;
+    }
 
     public ExplanationResult explain(NormalizationResult normalization) {
 
@@ -19,18 +26,36 @@ public class ExplanationService {
 
         for (NormalizedTest test : normalization.getTests()) {
 
-            if ("Hemoglobin".equals(test.getName()) && "low".equals(test.getStatus())) {
-                explanations.add("Low hemoglobin may relate to anemia.");
-                summaryParts.add("low hemoglobin");
-            }
+            // Only explain abnormal results for the summary
+            // But provide detailed explanations for everything if needed.
+            // Requirement says "simplified explanations".
 
-            if ("WBC".equals(test.getName()) && "high".equals(test.getStatus())) {
-                explanations.add("High white blood cell count can occur with infections.");
-                summaryParts.add("high white blood cell count");
+            Optional<MedicalTestRule> ruleOpt = knowledgeBase.findByAlias(test.getName().toLowerCase());
+
+            if (ruleOpt.isPresent()) {
+                MedicalTestRule rule = ruleOpt.get();
+                String status = test.getStatus().toLowerCase();
+
+                // Get explanation template
+                String text = rule.getExplanations().getOrDefault(status, "");
+
+                if (!text.isEmpty()) {
+                    explanations.add(text);
+                }
+
+                // Add to summary if abnormal
+                if ("low".equals(status) || "high".equals(status)) {
+                    summaryParts.add(status + " " + test.getName().toLowerCase());
+                }
             }
         }
 
-        String summary = String.join(" and ", summaryParts) + ".";
+        String summary = "";
+        if (!summaryParts.isEmpty()) {
+            summary = String.join(" and ", summaryParts) + ".";
+        } else {
+            summary = "All tests appear within normal ranges.";
+        }
 
         return new ExplanationResult(summary, explanations);
     }

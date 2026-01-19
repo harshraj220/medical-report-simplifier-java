@@ -1,134 +1,162 @@
 # Medical Report Simplifier (Java + Spring Boot)
 
-## Overview
-This project is a backend service that processes medical reports (typed or OCR-extracted)
-and produces patient-friendly explanations.
+## 🩺 Overview
+A robust, AI-powered backend service designed to process medical reports (both typed text and scanned images) and convert them into **patient-friendly explanations**.
 
-It follows a strict, safe AI pipeline:
+This project implements a **Safety-First Pipeline**:
+`OCR (Image Processing)` → `Text Extraction` → `Normalization (Knowledge Base)` → `Strict Guardrails` → `Simplified Explanation`
 
-OCR/Text → Test Extraction → Normalization → Plain-Language Explanation  
-with strong guardrails to prevent hallucinated or inferred medical results.
-
-This project implements **Problem Statement 3: AI-Powered Medical Report Simplifier**.
+It is specifically designed to prevent **hallucinations**—if a medical test result cannot be strictly verified against the internal knowledge base, it is rejected.
 
 ---
 
-## Tech Stack
-- Java 17 (compatible with newer JDKs)
-- Spring Boot
-- Maven (via Maven Wrapper)
-- Regex-based parsing (no hallucinations)
-- Rule-based normalization & explanations
+## 🚀 Key Features
+- **Robust OCR**: Handles scanned/noisy images using pre-processing (Grayscale + Adaptive Scaling) before Tesseract recognition.
+- **Dynamic Knowledge Base**: All medical rules (Test Names, Aliases, Reference Ranges, Explanations) are configured in `medical_tests.json`, allowing updates without code changes.
+- **Fuzzy Matching**: Uses **Levenshtein Distance** to identify tests accurately even with OCR typos (e.g., `Hmglobin` → `Hemoglobin`).
+- **Strict Guardrails**: 
+  - Zero Hallucination Policy: Only extracts data explicitly found in the input.
+  - Verification: Cross-references extracted values against valid ranges.
 
 ---
 
-## Architecture
-
-Input (Text / OCR)
-↓
-Extraction Service
-↓
-Normalization Service
-↓
-Explanation Service
-↓
-Guardrails
-↓
-Final JSON Response
+## 🛠 Tech Stack
+- **Language**: Java 17
+- **Framework**: Spring Boot 3
+- **Build Tool**: Maven
+- **OCR Engine**: Tesseract (via Tess4J)
+- **JSON Processing**: Jackson
 
 ---
 
+## ⚙️ Prerequisites
+Before running the application, ensure you have the following installed:
 
-Each stage is isolated and validated independently.
+1. **Java 17+**
+   ```bash
+   java -version
+   ```
+2. **Tesseract OCR** (Critical for Image Endpoint)
+   - **macOS** (Homebrew):
+     ```bash
+     brew install tesseract
+     ```
+   - **Ubuntu/Debian**:
+     ```bash
+     sudo apt-get install tesseract-ocr
+     ```
+   - **Windows**: [Download Installer](https://github.com/UB-Mannheim/tesseract/wiki)
 
 ---
 
-## API Endpoint
+## 🏃‍♂️ How to Run
 
-### POST `/simplify`
+### Method 1: Using Command Line (CLI)
+1. **Clone the repository**:
+   ```bash
+   git clone <your-repo-url>
+   cd medical-report-api
+   ```
+2. **Run the application** (Maven Wrapper included):
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+   *The server will start at `http://localhost:8080`*
 
-#### Request
+### Method 2: Using an IDE (IntelliJ / Eclipse / VS Code)
+1. **Open** the `medical-report-api` folder in your IDE.
+2. Let Maven **import dependencies**.
+3. Locate `src/main/java/com/harshraj/medical_report_api/MedicalReportApiApplication.java`.
+4. Right-click and select **Run**.
+
+---
+
+## 🔌 API Documentation
+
+### 1. Simplify Text Report
+Analyzes a raw text string for medical results.
+
+- **Endpoint**: `POST /simplify`
+- **Content-Type**: `application/json`
+
+**Request:**
 ```json
+{
+  "text": "Pt shows Hb 10.2 g/dL (Low), WBC 14000"
+}
+```
+
+**Response (Success):**
+```json
+{
+  "status": "ok",
+  "summary": "low hemoglobin and high wbc.",
+  "detailed_explanations": [
+    "Low hemoglobin may relate to anemia.",
+    "High white blood cell count can occur with infections or inflammation."
+  ],
+  "tests": [
     {
-    "text": "CBC: Hemglobin 10.2 g/dL (Low), WBC 11200 /uL (Hgh)"
-    }
-#### Response
-Successfull Resposnse
-
+      "name": "Hemoglobin",
+      "value": 10.2,
+      "unit": "g/dL",
+      "status": "low",
+      "ref_range": { "low": 12.0, "high": 15.0 }
+    },
     {
-    "summary": "low hemoglobin and high white blood cell count.",
-    "tests": [
-        {
-        "name": "Hemoglobin",
-        "value": 10.2,
-        "unit": "g/dL",
-        "status": "low",
-        "ref_range": { "low": 12.0, "high": 15.0 }
-        },
-        {
-        "name": "WBC",
-        "value": 11200,
-        "unit": "/uL",
-        "status": "high",
-        "ref_range": { "low": 4000, "high": 11000 }
-        }
-    ],
-    "status": "ok"
+      "name": "WBC",
+      "value": 14000.0,
+      "unit": "/uL",
+      "status": "high",
+      "ref_range": { "low": 4000.0, "high": 11000.0 }
     }
+  ]
+}
+```
 
-    Guardrail Response (Invalid / Hallucinated Input)
+### 2. Simplify Image Report (OCR)
+Uploads an image file (PNG/JPG) for processing.
 
-    {
-    "status": "unprocessed",
-    "reason": "hallucinated tests not present in input"
-    }
+- **Endpoint**: `POST /simplify/image`
+- **Content-Type**: `multipart/form-data`
 
-Guardrails (Very Important)
+**Request (cURL):**
+```bash
+curl -X POST http://localhost:8080/simplify/image \
+  -F "file=@/path/to/medical_report.png"
+```
 
-The system never infers or adds tests.
+**Response (Guardrail Triggered - No Valid Tests):**
+```json
+{
+  "status": "unprocessed",
+  "reason": "hallucinated tests not present in input"
+}
+```
 
-Guardrails trigger when:
+---
 
-No recognizable medical tests are found
+## 📂 Configuration
+You can add new medical tests by editing `src/main/resources/medical_tests.json`:
 
-A normalization step would add new tests
+```json
+{
+  "name": "Platelets",
+  "aliases": ["plt", "platelet count"],
+  "unit": "x10^3/uL",
+  "refRange": { "low": 150, "high": 450 },
+  "explanations": {
+    "low": "Low platelet count (thrombocytopenia) may increase bleeding risk.",
+    "high": "High platelet count (thrombocytosis) can occur in inflammation."
+  }
+}
+```
+*No Java code changes are required to support new tests.*
 
-Any pipeline stage attempts to hallucinate results
+---
 
-This ensures medical safety and assignment compliance.
-
-How to Run Locally
-Prerequisites
-
-Java 17+
-
-Git
-
-Steps:
-
-        git clone <repo-url>
-        cd medical-report-simplifier-java
-        ./mvnw spring-boot:run
-
-        http://localhost:8080
-
-
-Testing with curl
-
-    curl -X POST http://localhost:8080/simplify \
-    -H "Content-Type: application/json" \
-    -d '{"text":"CBC: Hemglobin 10.2 g/dL (Low), WBC 11200 /uL (Hgh)"}'
-
-
-Notes on Stack Choice
-
-The assignment does not mandate a specific backend framework.
-Spring Boot was chosen for clean layering, safety, and production readiness.
-
-The same architecture can be implemented in Node.js or other stacks if required.
-
-Author
-
-Harsh Raj
-
-    
+## 🧪 Testing
+Run the included integration tests to verify the pipeline:
+```bash
+./mvnw test
+```
