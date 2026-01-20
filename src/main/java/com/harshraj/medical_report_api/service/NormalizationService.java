@@ -68,10 +68,10 @@ public class NormalizationService {
         // This is a naive extraction, improving it to handle decimals properly
         // It takes the first valid number found.
         try {
-            java.util.regex.Pattern p = java.util.regex.Pattern.compile("[0-9]+(\\.[0-9]+)?");
+            java.util.regex.Pattern p = java.util.regex.Pattern.compile("[0-9,]+(\\.[0-9]+)?");
             java.util.regex.Matcher m = p.matcher(text);
             if (m.find()) {
-                return Double.parseDouble(m.group());
+                return Double.parseDouble(m.group().replace(",", ""));
             }
         } catch (Exception e) {
             // fallback

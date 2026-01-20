@@ -14,6 +14,7 @@ It is specifically designed to prevent **hallucinations**—if a medical test re
 - **Robust OCR**: Handles scanned/noisy images using pre-processing (Grayscale + Adaptive Scaling) before Tesseract recognition.
 - **Dynamic Knowledge Base**: All medical rules (Test Names, Aliases, Reference Ranges, Explanations) are configured in `medical_tests.json`, allowing updates without code changes.
 - **Fuzzy Matching**: Uses **Levenshtein Distance** to identify tests accurately even with OCR typos (e.g., `Hmglobin` → `Hemoglobin`).
+- **Conversational Extraction**: Intelligently parses natural language phrases like "hemoglobin levels of 11.5" or "count is elevated at 13500".
 - **Strict Guardrails**: 
   - Zero Hallucination Policy: Only extracts data explicitly found in the input.
   - Verification: Cross-references extracted values against valid ranges.
@@ -82,7 +83,7 @@ Analyzes a raw text string for medical results.
 **Request:**
 ```json
 {
-  "text": "Pt shows Hb 10.2 g/dL (Low), WBC 14000"
+  "text": "Pt shows Hb 10.2 g/dL (Low), WBC 14000. Cholesterol is 240."
 }
 ```
 
@@ -90,10 +91,11 @@ Analyzes a raw text string for medical results.
 ```json
 {
   "status": "ok",
-  "summary": "low hemoglobin and high wbc.",
+  "summary": "low hemoglobin and high wbc and high cholesterol.",
   "detailed_explanations": [
     "Low hemoglobin may relate to anemia.",
-    "High white blood cell count can occur with infections or inflammation."
+    "High white blood cell count can occur with infections or inflammation.",
+    "High cholesterol increases risk of heart disease."
   ],
   "tests": [
     {
@@ -109,6 +111,13 @@ Analyzes a raw text string for medical results.
       "unit": "/uL",
       "status": "high",
       "ref_range": { "low": 4000.0, "high": 11000.0 }
+    },
+    {
+      "name": "Cholesterol",
+      "value": 240.0,
+      "unit": "mg/dL",
+      "status": "high",
+      "ref_range": { "low": 0.0, "high": 200.0 }
     }
   ]
 }
@@ -122,16 +131,24 @@ Uploads an image file (PNG/JPG) for processing.
 
 **Request (cURL):**
 ```bash
+# Ensure you are in the project directory
 curl -X POST http://localhost:8080/simplify/image \
-  -F "file=@/path/to/medical_report.png"
+  -F "file=@sample-report.jpeg"
 ```
 
-**Response (Guardrail Triggered - No Valid Tests):**
-```json
-{
-  "status": "unprocessed",
-  "reason": "hallucinated tests not present in input"
-}
+---
+
+## 📂 Demo Script
+A `demo_tests.sh` script is provided to quickly verify the system with 4 diverse scenarios:
+1. **Healthy Patient**: All normal values.
+2. **Infection & Anemia**: Detects high/low values.
+3. **Conversational**: Handles natural language ("levels of", "is high at").
+4. **Image Upload**: Tests the OCR capability.
+
+**To run the demo:**
+```bash
+chmod +x demo_tests.sh
+./demo_tests.sh
 ```
 
 ---

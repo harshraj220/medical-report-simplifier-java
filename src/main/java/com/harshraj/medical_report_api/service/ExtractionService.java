@@ -38,9 +38,11 @@ public class ExtractionService {
             }
             sb.append(")");
 
-            // Complete regex: Name + Value + (Optional Unit) + (Optional Status)
-            // Note: simple regex for now, can be improved
-            String regex = sb.toString() + "\\s+[0-9,.]+\\s*([a-zA-Z/%]+)?\\s*\\(?([a-zA-Z]+)?\\)?";
+            // Complete regex: Name + (Optional filler) + Value + (Optional Unit) +
+            // (Optional Status)
+            // Allow for separators like ":", "=", "is", "of", "level", "levels", "count"
+            String regex = sb.toString()
+                    + "(?:\\s+|\\s*[:=-]\\s*|\\s+(?:is|levels?|of|count|result|value|at|high|low|markedly|elevated|observed|shows|showing|:|\\s)+\\s*)+([0-9]+(?:,[0-9]+)*(?:\\.[0-9]+)?)\\s*([a-zA-Z/%]+)?\\s*\\(?([a-zA-Z]+)?\\)?";
             patterns = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
         }
         return patterns;

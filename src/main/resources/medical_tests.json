@@ -1,7 +1,12 @@
 [
   {
     "name": "Hemoglobin",
-    "aliases": ["hemoglobin", "hgb", "hb", "hemo"],
+    "aliases": [
+      "hemoglobin",
+      "hgb",
+      "hb",
+      "hemo"
+    ],
     "unit": "g/dL",
     "refRange": {
       "low": 12.0,
@@ -15,7 +20,12 @@
   },
   {
     "name": "WBC",
-    "aliases": ["wbc", "white blood cell", "leukocyte count", "white count"],
+    "aliases": [
+      "wbc",
+      "white blood cell",
+      "leukocyte count",
+      "white count"
+    ],
     "unit": "/uL",
     "refRange": {
       "low": 4000.0,
@@ -25,6 +35,24 @@
       "low": "Low WBC count (leukopenia) may indicate a viral infection or marrow issue.",
       "high": "High white blood cell count can occur with infections or inflammation.",
       "normal": "White blood cell count is within the normal range."
+    }
+  },
+  {
+    "name": "Cholesterol",
+    "aliases": [
+      "cholesterol",
+      "total cholesterol",
+      "chol"
+    ],
+    "unit": "mg/dL",
+    "refRange": {
+      "low": 0.0,
+      "high": 200.0
+    },
+    "explanations": {
+      "low": "Low cholesterol is generally not a concern but can be monitored.",
+      "high": "High cholesterol increases risk of heart disease.",
+      "normal": "Cholesterol levels are within the healthy range."
     }
   }
 ]
